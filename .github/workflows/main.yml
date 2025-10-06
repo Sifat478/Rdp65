@@ -1,0 +1,28 @@
+# .github/workflows/free-rdp.yml  (EDUCATIONAL ONLY)
+name: demo-rdp
+on:
+  workflow_dispatch:
+jobs:
+  windows-rdp:
+    runs-on: windows-latest
+    steps:
+      - name: Download ngrok
+        run: |
+          Invoke-WebRequest -Uri "https://bin.equinox.io/c/4VmDzA7iaHb/ngrok-stable-windows-amd64.zip" -OutFile ngrok.zip
+          Expand-Archive ngrok.zip -DestinationPath .
+      - name: Start RDP service (example)
+        run: |
+          # Enable RDP in Windows runner (requires admin rights in real environment)
+          Set-ItemProperty -Path "HKLM:\System\CurrentControlSet\Control\Terminal Server" -Name "fDenyTSConnections" -Value 0
+          # Add firewall rule (example)
+          New-NetFirewallRule -DisplayName "Allow RDP" -Direction Inbound -Protocol TCP -LocalPort 3389 -Action Allow
+      - name: Start ngrok tunnel (requires NGROK_AUTH_TOKEN secret)
+        env:
+          NGROK_AUTHTOKEN: ${{ secrets.NGROK_AUTH_TOKEN }}
+        run: |
+          .\ngrok.exe authtoken $env:NGROK_AUTHTOKEN
+          Start-Process -FilePath .\ngrok.exe -ArgumentList "tcp 3389" -WindowStyle Hidden
+          Start-Sleep -Seconds 5
+          # Query ngrok API to get the forwarding address
+          $info = Invoke-RestMethod http://127.0.0.1:4040/api/tunnels
+          $info.tunnels[0].public_url
